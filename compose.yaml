@@ -1,0 +1,25 @@
+services:
+
+  laravel-service:
+    container_name: mhob-laravel
+    build:
+      context: .
+      dockerfile: docker/laravel/Dockerfile
+    working_dir: /var/www/html
+    volumes:
+      - ./laravel-app:/var/www/html
+    ports:
+      - "8001:8000"
+    command: sleep infinity
+    
+  vuejs-service:
+    container_name: mhob-vue
+    build:
+      context: .
+      dockerfile: docker/vuejs/Dockerfile
+    working_dir: /app
+    volumes:
+      - ./vuejs-app:/app
+    ports:
+      - "5174:5173"
+    command: sleep infinity

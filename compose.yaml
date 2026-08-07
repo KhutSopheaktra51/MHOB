@@ -1,5 +1,5 @@
 services:
-
+  # Laravel service
   laravel-service:
     container_name: mhob-laravel
     build:
@@ -8,10 +8,24 @@ services:
     working_dir: /var/www/html
     volumes:
       - ./laravel-app:/var/www/html
+      - laravel_data:/var/www/html/vendor
+      - ./docker/laravel/entrypoint.development.sh:/usr/local/bin/entrypoint.development.sh
     ports:
       - "8001:8000"
-    command: sleep infinity
-    
+    command:
+      - bash
+      - /usr/local/bin/entrypoint.development.sh
+    depends_on:
+      mysql-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Vue service
   vuejs-service:
     container_name: mhob-vue
     build:
@@ -20,6 +34,53 @@ services:
     working_dir: /app
     volumes:
       - ./vuejs-app:/app
+      - mhob_node_modules:/app/node_modules
+      - ./docker/vuejs/entrypoint.development.sh:/usr/local/bin/entrypoint.development.sh
     ports:
       - "5174:5173"
-    command: sleep infinity
+    depends_on:
+      laravel-service:
+        condition: service_healthy
+    command:
+      - sh
+      - /usr/local/bin/entrypoint.development.sh
+
+  # MySQL service
+  mysql-service:
+    image: mysql:8.0
+    container_name: mhob-mysql
+    environment:
+      MYSQL_DATABASE: mhob
+      MYSQL_USER: mhob_user
+      MYSQL_PASSWORD: mhob_password
+      MYSQL_ROOT_PASSWORD: root
+      TZ: UTC
+    volumes:
+      - mhob_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # phpMyAdmin service
+  phpmyadmin:
+    image: phpmyadmin:5.2.2
+    container_name: mhob-phpmyadmin
+    depends_on:
+      mysql-service:
+        condition: service_healthy
+    environment:
+      PMA_HOST: mysql-service
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: root
+      UPLOAD_LIMIT: 50M
+    ports:
+      - "9001:80"
+
+volumes:
+  mhob_mysql_data:
+  laravel_data:
+  mhob_node_modules:
